@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expense Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 text-gray-900 dark:text-gray-100 min-h-screen flex flex-col transition-colors duration-500">
+
+  <!-- Header -->
+  <header class="flex justify-between items-center p-6 shadow-lg bg-gradient-to-r from-blue-600 to-purple-600 text-white">
+    <h1 class="text-2xl font-extrabold tracking-wide">💰 Expense Tracker</h1>
+    <button id="toggleTheme" class="px-4 py-2 bg-white text-gray-800 rounded-lg shadow-md hover:bg-gray-200">
+      🌙 Toggle Dark
+    </button>
+  </header>
+
+  <main class="flex-1 p-6 space-y-10">
+
+    <!-- Paycheck Input -->
+    <section class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg">
+      <h2 class="text-xl font-semibold mb-4 text-gray-700 dark:text-gray-200">Set Your Paycheck</h2>
+      <div class="flex gap-4">
+        <input id="paycheckInput" type="number" placeholder="Enter paycheck amount" 
+               class="flex-1 px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white">
+        <button id="setPaycheckBtn" 
+                class="px-6 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-lg shadow-md hover:opacity-90">
+          Set
+        </button>
+      </div>
+    </section>
+
+    <!-- Add Expense -->
+    <section class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg">
+      <h2 class="text-xl font-semibold mb-4 text-gray-700 dark:text-gray-200">Add Expense</h2>
+      <div class="flex flex-col md:flex-row gap-4">
+        <input id="expenseName" type="text" placeholder="Expense name" 
+               class="flex-1 px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white">
+        <input id="expenseAmount" type="number" placeholder="Amount" 
+               class="flex-1 px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white">
+        <button id="addExpenseBtn" 
+                class="px-6 py-2 bg-gradient-to-r from-pink-500 to-red-500 text-white rounded-lg shadow-md hover:opacity-90">
+          Add
+        </button>
+      </div>
+      <ul id="expenseList" class="mt-4 space-y-2"></ul>
+    </section>
+
+    <!-- Financial Overview -->
+    <section class="p-6">
+      <h2 class="text-xl font-semibold mb-6 text-gray-700 dark:text-gray-200">📊 Financial Overview</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- Spent -->
+        <div class="bg-gradient-to-r from-red-500 to-pink-500 text-white p-6 rounded-2xl shadow-lg text-center">
+          <h3 class="text-lg font-semibold">Spent</h3>
+          <p class="text-2xl font-extrabold mt-2">₹<span id="spentAmount">0.00</span></p>
+        </div>
+        
+        <!-- Remaining -->
+        <div class="bg-gradient-to-r from-blue-500 to-indigo-600 text-white p-6 rounded-2xl shadow-lg text-center">
+          <h3 class="text-lg font-semibold">Remaining</h3>
+          <p class="text-2xl font-extrabold mt-2">₹<span id="remainingAmount">0.00</span></p>
+        </div>
+        
+        <!-- Savings -->
+        <div class="bg-gradient-to-r from-green-500 to-emerald-600 text-white p-6 rounded-2xl shadow-lg text-center">
+          <h3 class="text-lg font-semibold">Savings</h3>
+          <p class="text-2xl font-extrabold mt-2">₹<span id="savingsAmount">0.00</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg">
+        <h2 class="text-lg font-semibold mb-4 text-gray-700 dark:text-gray-200">Expense Breakdown</h2>
+        <canvas id="expenseChart"></canvas>
+      </div>
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg">
+        <h2 class="text-lg font-semibold mb-4 text-gray-700 dark:text-gray-200">Monthly Spending</h2>
+        <canvas id="lineChart"></canvas>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // Dark mode toggle
+    const toggleBtn = document.getElementById("toggleTheme");
+    toggleBtn.addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+    });
+
+    let paycheck = 0;
+    let spent = 0;
+    let expenses = [];
+    let monthlyData = [];
+
+    const paycheckInput = document.getElementById("paycheckInput");
+    const setPaycheckBtn = document.getElementById("setPaycheckBtn");
+    const expenseName = document.getElementById("expenseName");
+    const expenseAmount = document.getElementById("expenseAmount");
+    const addExpenseBtn = document.getElementById("addExpenseBtn");
+    const expenseList = document.getElementById("expenseList");
+
+    const spentAmount = document.getElementById("spentAmount");
+    const remainingAmount = document.getElementById("remainingAmount");
+    const savingsAmount = document.getElementById("savingsAmount");
+
+    // Charts setup
+    const expenseChartCtx = document.getElementById("expenseChart").getContext("2d");
+    const expenseChart = new Chart(expenseChartCtx, {
+      type: "pie",
+      data: {
+        labels: [],
+        datasets: [{
+          data: [],
+          backgroundColor: ["#f87171", "#60a5fa", "#34d399", "#fbbf24", "#a78bfa"]
+        }]
+      }
+    });
+
+    const lineChartCtx = document.getElementById("lineChart").getContext("2d");
+    const lineChart = new Chart(lineChartCtx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          label: "Monthly Spending",
+          data: [],
+          borderColor: "#3b82f6",
+          fill: false
+        }]
+      }
+    });
+
+    // Update financial overview
+    function updateOverview() {
+      spentAmount.textContent = spent.toFixed(2);
+      remainingAmount.textContent = (paycheck - spent).toFixed(2);
+      savingsAmount.textContent = (paycheck - spent).toFixed(2);
+
+      // Update pie chart
+      expenseChart.data.labels = expenses.map(e => e.name);
+      expenseChart.data.datasets[0].data = expenses.map(e => e.amount);
+      expenseChart.update();
+
+      // Update line chart
+      const currentMonth = new Date().toLocaleString("default", { month: "short" });
+      const existing = monthlyData.find(m => m.month === currentMonth);
+      if (existing) {
+        existing.total = spent;
+      } else {
+        monthlyData.push({ month: currentMonth, total: spent });
+      }
+      lineChart.data.labels = monthlyData.map(m => m.month);
+      lineChart.data.datasets[0].data = monthlyData.map(m => m.total);
+      lineChart.update();
+    }
+
+    // Set paycheck
+    setPaycheckBtn.addEventListener("click", () => {
+      paycheck = parseFloat(paycheckInput.value) || 0;
+      updateOverview();
+    });
+
+    // Add expense
+    addExpenseBtn.addEventListener("click", () => {
+      const name = expenseName.value.trim();
+      const amount = parseFloat(expenseAmount.value);
+
+      if (name && !isNaN(amount) && amount > 0) {
+        expenses.push({ name, amount });
+        spent += amount;
+
+        const li = document.createElement("li");
+        li.textContent = `${name}: ₹${amount.toFixed(2)}`;
+        expenseList.appendChild(li);
+
+        updateOverview();
+        expenseName.value = "";
+        expenseAmount.value = "";
+      }
+    });
+  </script>
+</body>
+</html>
